@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 _COLORS = {
     "waiting": (150, 150, 150, 255),  # advertising, no iPad connected
-    "disabled": (235, 145, 35, 255),   # disabled (Bluetooth connection is kept)
+    "disabled": (235, 145, 35, 255),   # disabled (Bluetooth HID advertising is stopped)
     "pc": (40, 120, 230, 255),        # iPad connected, input stays on the PC
     "ipad": (30, 170, 80, 255),       # input goes to the iPad
 }

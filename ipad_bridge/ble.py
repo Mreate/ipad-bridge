@@ -93,6 +93,7 @@ class BleHid:
         self._ready = threading.Event()
         self._start_error = None
         self._stopping = False
+        self._advertising_enabled = True
         self._wake = None
 
         self._lock = threading.Lock()
@@ -162,7 +163,8 @@ class BleHid:
         the OS, not to us) without subscribing to the new HID service, so it never comes back.
         Cycling the radio drops that link and the iPad then reconnects properly."""
         await asyncio.sleep(STALE_LINK_WAIT)
-        if self.connected or self._stopping or not self._state_path:
+        if (self.connected or self._stopping or not self._advertising_enabled
+                or not self._state_path):
             return
         try:
             with open(self._state_path, encoding="utf-8") as f:
@@ -184,6 +186,32 @@ class BleHid:
     def reset_bluetooth(self):
         """Thread-safe: turn the Bluetooth radio off and on, then publish the HID service again."""
         asyncio.run_coroutine_threadsafe(self._reset_radio(), self._loop)
+
+    def set_advertising(self, enabled):
+        """Thread-safe: turn the virtual Bluetooth keyboard on/off.
+
+        Stopping advertising drops the iPad's HID subscriptions immediately (and normally the
+        BLE link follows) without touching any other Bluetooth device. Starting it again lets
+        the bonded iPad reconnect by itself.
+        """
+        if self._loop.is_running():
+            asyncio.run_coroutine_threadsafe(self._set_advertising(bool(enabled)), self._loop)
+
+    async def _set_advertising(self, enabled):
+        if enabled == self._advertising_enabled:
+            return
+        self._advertising_enabled = enabled
+        if enabled:
+            # Give Windows a moment to take the advertisement live before the watchdog checks it.
+            self._next_readvertise = time.perf_counter() + READVERTISE_INTERVAL
+            try:
+                self._start_advertising()
+                log.info("advertising enabled")
+            except Exception:
+                log.exception("could not start advertising")
+        else:
+            self._stop_providers()
+            log.info("advertising disabled")
 
     async def _reset_radio(self):
         if self._resetting:
@@ -235,6 +263,12 @@ class BleHid:
             log.warning("battery service skipped: %s", e)
             self._battery = None
 
+        if self._advertising_enabled:
+            self._start_advertising()
+        else:
+            log.info("HID service published, advertising disabled")
+
+    def _start_advertising(self):
         params = GattServiceProviderAdvertisingParameters()
         params.is_connectable = True
         params.is_discoverable = True
@@ -367,7 +401,7 @@ class BleHid:
     def _check_advertising(self):
         """Restart advertising if Windows dropped it (e.g. after the adapter stopped responding),
         otherwise a bonded iPad that went away can never find this PC again."""
-        if self.connected or self._hid is None:
+        if not self._advertising_enabled or self.connected or self._hid is None:
             return
         status = self._hid.advertisement_status
         if status in (GattServiceProviderAdvertisementStatus.STARTED,

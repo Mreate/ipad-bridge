@@ -67,6 +67,13 @@ def main():
         log.exception("bluetooth start failed")
         win32.message_box("蓝牙键鼠启动失败：\n%s" % e, flags=win32.MB_ICONERROR)
         return 1
+    if not cfg.enabled:
+        ble.set_advertising(False)
+
+    def set_enabled(enabled):
+        enabled = bool(enabled)
+        ble.set_advertising(enabled)
+        router.post(MSG_SET_ENABLED, int(enabled))
 
     hotkey_label = format_hotkey(cfg.hotkey)
     tray = Tray(
@@ -75,7 +82,7 @@ def main():
         on_reset_bluetooth=ble.reset_bluetooth,
         config_path=CONFIG_PATH,
         log_path=LOG_PATH,
-        on_set_enabled=lambda enabled: router.post(MSG_SET_ENABLED, int(enabled)),
+        on_set_enabled=set_enabled,
         on_set_edge_switch=lambda enabled: router.post(MSG_SET_EDGE_SWITCH, int(enabled)),
         enabled=router.enabled,
         edge_switch=router.edge_switch,

@@ -11,7 +11,7 @@ side = right
 # 在电脑和 iPad 之间来回切换的快捷键，例如 ctrl+alt+q、ctrl+shift+f12、scrolllock
 hotkey = ctrl+alt+q
 
-# 启动时是否启用。false 时仍保持蓝牙连接，但不接管键鼠；可在托盘右键菜单临时启用
+# 启动时是否启用。false 时不广播蓝牙键鼠信息，也不接管键鼠；可在托盘右键菜单临时启用
 enabled = true
 
 # 发给 iPad 的鼠标移动倍率，觉得 iPad 上指针太慢就调大
